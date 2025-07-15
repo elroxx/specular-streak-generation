@@ -8,7 +8,6 @@ out vec4 frag_color;
 uniform vec3 u_camera_pos;
 uniform vec3 u_light_pos;
 uniform float u_specular_power;
-uniform vec3 u_color_mask;  // New uniform for anaglyph color masking
 
 void main() {
     vec3 normal = normalize(frag_normal);
@@ -20,13 +19,9 @@ void main() {
     float spec = pow(max(dot(normal, halfway), 0.0), u_specular_power);
 
     vec3 ambient = vec3(0.05);
-    vec3 diffuse = vec3(0.3) * diff;  // Added some diffuse for better visibility
-    vec3 specular = vec3(1.0, 1.0, 1.0) * spec;
+    vec3 diffuse = vec3(0) * diff;
+    vec3 specular = vec3(1.0, 1.0, 1) * spec;  // golden
 
     vec3 result = ambient + diffuse + specular;
-
-    // Apply color mask for anaglyph effect
-    vec3 masked_result = result * u_color_mask;
-
-    frag_color = vec4(masked_result, 1.0);
+    frag_color = vec4(result, 1.0);
 }

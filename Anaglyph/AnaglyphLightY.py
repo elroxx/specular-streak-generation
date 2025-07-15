@@ -7,7 +7,7 @@ import math
 
 class SpecularStreakScene(mglw.WindowConfig):
     gl_version = (3, 3)
-    title = "Anaglyph 3D Specular Streak Demo"
+    title = "Specular Streak Demo"
     window_size = (1280, 720)
     resource_dir = '.'
 
@@ -15,9 +15,6 @@ class SpecularStreakScene(mglw.WindowConfig):
         super().__init__(**kwargs)
 
         self.camera_pos = np.array([0.0, 5.0, 0.0], dtype='f4')
-
-        # Anaglyph settings
-        self.eye_separation = 0.5  # Distance between left and right eyes
 
         # plane config
         plane_size = 100
@@ -50,7 +47,6 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.ctx.disable(moderngl.CULL_FACE)
 
         print(f"Generated plane with {len(vertices) // 3} vertices and {len(indices) // 3} triangles")
-        print("Anaglyph 3D enabled - use red/cyan glasses for best effect")
 
     def setup_light_circle(self):
         # gen geo
@@ -60,7 +56,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         circle_vbo = self.ctx.buffer(circle_vertices.tobytes())
         circle_ibo = self.ctx.buffer(circle_indices.tobytes())
 
-        # shader for circle
+        #shader for circle
         self.light_program = self.create_light_shader()
 
         # vao for circle
@@ -89,7 +85,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         return np.array(vertices, dtype='f4'), np.array(indices, dtype='i4')
 
     def create_light_shader(self):
-        # LIGHT SHADER FOR MY CIRCLE WITH ANAGLYPH SUPPORT
+        #LIGHT SHADER FOR MY CIRCLE
         vertex_shader = """
         #version 330
 
@@ -110,11 +106,9 @@ class SpecularStreakScene(mglw.WindowConfig):
         out vec4 frag_color;
 
         uniform vec3 u_light_color;
-        uniform vec3 u_color_mask;
 
         void main() {
-            vec3 masked_color = u_light_color * u_color_mask;
-            frag_color = vec4(masked_color, 1.0);
+            frag_color = vec4(u_light_color, 1.0);
         }
         """
 
@@ -125,7 +119,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         indices = []
 
         # Control the roughness amount
-        roughness_strength = 0.05  # ROUGHNESS
+        roughness_strength = 0.05  #ROUGHNESS
 
         # gen vertex
         for i in range(height_segments + 1):
@@ -136,6 +130,7 @@ class SpecularStreakScene(mglw.WindowConfig):
 
                 # height variation
                 y = np.random.uniform(-roughness_strength, roughness_strength)
+
 
                 vertices.extend([x, y, z])
 
@@ -151,6 +146,7 @@ class SpecularStreakScene(mglw.WindowConfig):
                 # two triangles per quad
                 indices.extend([top_left, bottom_left, top_right])
                 indices.extend([top_right, bottom_left, bottom_right])
+
 
         vertices_array = np.array(vertices, dtype='f4').reshape(-1, 3)
         indices_array = np.array(indices, dtype='i4')
@@ -177,7 +173,7 @@ class SpecularStreakScene(mglw.WindowConfig):
 
             face_normal = np.cross(edge1, edge2)
 
-            # normalize
+            #normalize
             length = np.linalg.norm(face_normal)
             if length > 0:
                 face_normal = face_normal / length
@@ -196,47 +192,56 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         return normals
 
-    def get_eye_positions(self):
-        """Calculate left and right eye positions based on current camera position"""
-        # Calculate camera's right vector (perpendicular to view direction)
-        forward = Vector3([0.0, 0.0, -15.0]) - Vector3(self.camera_pos)
-        forward = forward.normalised
+    def on_render(self, time: float, frame_time: float):
+        self.ctx.enable(moderngl.DEPTH_TEST)
+        self.ctx.clear(0.0, 0.0, 0.0, 1.0)
+
+        # Setup projection
+        projection = Matrix44.perspective_projection(60.0, self.wnd.aspect_ratio, 0.1, 1000.0)
+
+        # Parameters
+        eye_separation = 5
+        forward = Vector3([0.0, 0.0, -1.0])
         up = Vector3([0.0, 1.0, 0.0])
-        right = up.cross(forward).normalised
 
-        # Calculate eye positions
-        left_eye = self.camera_pos - right * (self.eye_separation / 2)
-        right_eye = self.camera_pos + right * (self.eye_separation / 2)
+        # -------- LEFT EYE (RED CHANNEL) --------
+        left_eye = self.camera_pos - np.array([eye_separation / 2, 0.0, 0.0])
+        view_left = Matrix44.look_at(left_eye, left_eye + forward, up)
 
-        return left_eye, right_eye
+        self.ctx.color_mask = (True, False, False, True)
+        self.ctx.clear(depth=1.0)
+        self.render_scene(projection, view_left, left_eye, time)
 
-    def render_eye(self, eye_pos, color_mask, time):
-        """Render the scene for one eye with given color mask"""
-        # light pos
+        # -------- RIGHT EYE (CYAN CHANNEL) --------
+        right_eye = self.camera_pos + np.array([eye_separation / 2, 0.0, 0.0])
+        view_right = Matrix44.look_at(right_eye, right_eye + forward, up)
+
+        self.ctx.color_mask = (False, True, True, True)
+        self.ctx.clear(depth=1.0)
+        self.render_scene(projection, view_right, right_eye, time)
+
+        # Restore color mask
+        self.ctx.color_mask = (True, True, True, True)
+
+    def render_scene(self, projection, view, camera_pos, time):
+        # Dynamic light position
         light_y_offset = 20.0 * math.sin(time * 0.5)
         light_pos = (0.0, 30.0 + light_y_offset, -100.0)
 
-        # matrices
-        projection = Matrix44.perspective_projection(60.0, self.wnd.aspect_ratio, 0.1, 1000.0)
-        view = Matrix44.look_at(
-            eye=Vector3(eye_pos),
-            target=Vector3([0.0, 0.0, -15.0]),
-            up=Vector3([0.0, 1.0, 0.0])
-        )
-
-        # render plane
+        # Model matrix
         model = Matrix44.identity()
+
+        # Plane shader uniforms
         self.program['u_proj'].write(projection.astype('f4').tobytes())
         self.program['u_view'].write(view.astype('f4').tobytes())
         self.program['u_model'].write(model.astype('f4').tobytes())
-        self.program['u_camera_pos'].value = tuple(eye_pos)
+        self.program['u_camera_pos'].value = tuple(camera_pos)
         self.program['u_light_pos'].value = light_pos
         self.program['u_specular_power'].value = 400.0
-        self.program['u_color_mask'].value = color_mask
 
         self.vao.render()
 
-        # render light circle
+        # Light circle uniforms
         light_circle_pos = (0.0, 15.0 + light_y_offset * 0.5, -100.0)
         light_model = Matrix44.from_translation(light_circle_pos)
 
@@ -244,48 +249,8 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.light_program['u_view'].write(view.astype('f4').tobytes())
         self.light_program['u_model'].write(light_model.astype('f4').tobytes())
         self.light_program['u_light_color'].value = (1.0, 1.0, 1.0)
-        self.light_program['u_color_mask'].value = color_mask
 
         self.light_vao.render()
-
-    def on_render(self, time: float, frame_time: float):
-        self.ctx.enable(moderngl.DEPTH_TEST)
-        self.ctx.clear(0.0, 0.0, 0.0)  # Clear to black for anaglyph
-
-        # Get left and right eye positions
-        left_eye, right_eye = self.get_eye_positions()
-
-        # RENDER LEFT EYE (RED CHANNEL ONLY)
-        # Disable blending for first pass
-        self.ctx.disable(moderngl.BLEND)
-        # Set color mask to only write to red channel
-        self.ctx.color_mask = (True, False, False, True)  # R, G, B, A
-        self.render_eye(left_eye, (1.0, 0.0, 0.0), time)  # Red mask
-
-        # Clear depth buffer but keep color buffer
-        self.ctx.clear(depth=1.0)
-
-        # RENDER RIGHT EYE (GREEN AND BLUE CHANNELS)
-        # Enable additive blending for second pass
-        self.ctx.enable(moderngl.BLEND)
-        self.ctx.blend_func = moderngl.ONE, moderngl.ONE
-        # Set color mask to only write to green and blue channels
-        self.ctx.color_mask = (False, True, True, True)  # R, G, B, A
-        self.render_eye(right_eye, (0.0, 1.0, 1.0), time)  # Cyan mask
-
-        # Restore settings for next frame
-        self.ctx.disable(moderngl.BLEND)
-        self.ctx.color_mask = (True, True, True, True)
-
-    def on_key_event(self, key, action, modifiers):
-        """Handle keyboard input for adjusting eye separation"""
-        if action == self.wnd.keys.ACTION_PRESS:
-            if key == self.wnd.keys.EQUAL or key == self.wnd.keys.LEFT:  # + key
-                self.eye_separation += 0.1
-                print(f"Eye separation: {self.eye_separation:.1f}")
-            elif key == self.wnd.keys.MINUS or key == self.wnd.keys.RIGHT:  # - key
-                self.eye_separation = max(0.1, self.eye_separation - 0.1)
-                print(f"Eye separation: {self.eye_separation:.1f}")
 
 
 if __name__ == '__main__':
