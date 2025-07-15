@@ -17,9 +17,9 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.camera_pos = np.array([0.0, 5.0, 0.0], dtype='f4')
 
         # plane config
-        plane_size = 200
-        grid_width = 100  # x-axis
-        grid_height = 100  # z-xais
+        plane_size = 100
+        grid_width = 200  # x-axis
+        grid_height = 200  # z-xais
 
         # gen plane
         vertices, normals, indices = self.generate_plane_grid(
@@ -41,7 +41,7 @@ class SpecularStreakScene(mglw.WindowConfig):
             index_buffer=ibo
         )
 
-        # Create light circle representation
+        # light circle
         self.setup_light_circle()
 
         self.ctx.disable(moderngl.CULL_FACE)
@@ -49,17 +49,17 @@ class SpecularStreakScene(mglw.WindowConfig):
         print(f"Generated plane with {len(vertices) // 3} vertices and {len(indices) // 3} triangles")
 
     def setup_light_circle(self):
-        # Generate circle geometry
+        # gen geo
         circle_vertices, circle_indices = self.generate_circle(radius=1.0, segments=32)
 
-        # Create buffers for the circle
+        # buffers
         circle_vbo = self.ctx.buffer(circle_vertices.tobytes())
         circle_ibo = self.ctx.buffer(circle_indices.tobytes())
 
-        # Create simple shader program for the light circle
+        #shader for circle
         self.light_program = self.create_light_shader()
 
-        # Create VAO for the circle
+        # vao for circle
         self.light_vao = self.ctx.vertex_array(
             self.light_program,
             [(circle_vbo, '3f', 'in_position')],
@@ -67,10 +67,10 @@ class SpecularStreakScene(mglw.WindowConfig):
         )
 
     def generate_circle(self, radius=1.0, segments=32):
-        vertices = [0.0, 0.0, 0.0]  # Center vertex
+        vertices = [0.0, 0.0, 0.0]  # center
         indices = []
 
-        # Generate vertices around the circle
+        # GEN VERTEX for circle
         for i in range(segments):
             angle = 2.0 * math.pi * i / segments
             x = radius * math.cos(angle)
@@ -116,58 +116,91 @@ class SpecularStreakScene(mglw.WindowConfig):
 
     def generate_plane_grid(self, size, width_segments, height_segments):
         vertices = []
-        normals = []
         indices = []
 
-        # gen everytice
+        # Control the roughness amount
+        roughness_strength = 0.05  #ROUGHNESS
+
+        # gen vertex
         for i in range(height_segments + 1):
             for j in range(width_segments + 1):
-                # get position
+                # get base pos
                 x = (j / width_segments) * 2 * size - size
                 z = (i / height_segments) * 2 * size - size
-                y = 0.0
+
+                # height variation
+                y = np.random.uniform(-roughness_strength, roughness_strength)
+
 
                 vertices.extend([x, y, z])
 
-                variation_strength = 0
-                # Create a base upward normal with random tilt
-                nx = np.random.uniform(-variation_strength, variation_strength)
-                nz = np.random.uniform(-variation_strength / 10, variation_strength / 10)
-                ny = 1.0
-                # Normalize to unit length
-                normal_length = math.sqrt(nx * nx + ny * ny + nz * nz)
-                normals.extend([nx / normal_length, ny / normal_length, nz / normal_length])
-
-                # all normal point up
-                # normals.extend([0.0, 1.0, 0.0])
-
-        # triangles
+        # gen triangle indEX
         for i in range(height_segments):
             for j in range(width_segments):
-                # vertex for current quad
+                # vertex index
                 top_left = i * (width_segments + 1) + j
                 top_right = top_left + 1
                 bottom_left = (i + 1) * (width_segments + 1) + j
                 bottom_right = bottom_left + 1
 
+                # two triangles per quad
                 indices.extend([top_left, bottom_left, top_right])
                 indices.extend([top_right, bottom_left, bottom_right])
 
+
+        vertices_array = np.array(vertices, dtype='f4').reshape(-1, 3)
+        indices_array = np.array(indices, dtype='i4')
+
+        # normals for geo
+        normals = self.calculate_normals(vertices_array, indices_array)
+
         return (
-            np.array(vertices, dtype='f4'),
-            np.array(normals, dtype='f4'),
-            np.array(indices, dtype='i4')
+            vertices_array.flatten(),
+            normals.flatten(),
+            indices_array
         )
+
+    def calculate_normals(self, vertices, indices):
+        num_vertices = len(vertices)
+        normals = np.zeros((num_vertices, 3), dtype='f4')
+
+        for i in range(0, len(indices), 3):
+            v0_idx, v1_idx, v2_idx = indices[i], indices[i + 1], indices[i + 2]
+            v0, v1, v2 = vertices[v0_idx], vertices[v1_idx], vertices[v2_idx]
+
+            edge1 = v1 - v0
+            edge2 = v2 - v0
+
+            face_normal = np.cross(edge1, edge2)
+
+            #normalize
+            length = np.linalg.norm(face_normal)
+            if length > 0:
+                face_normal = face_normal / length
+
+            # normals
+            normals[v0_idx] += face_normal
+            normals[v1_idx] += face_normal
+            normals[v2_idx] += face_normal
+
+        for i in range(num_vertices):
+            length = np.linalg.norm(normals[i])
+            if length > 0:
+                normals[i] = normals[i] / length
+            else:
+                normals[i] = [0.0, 1.0, 0.0]  # base normals otherwise
+
+        return normals
 
     def on_render(self, time: float, frame_time: float):
         self.ctx.enable(moderngl.DEPTH_TEST)
         self.ctx.clear(0.1, 0.1, 0.1)
 
-        # Calculate light position
+        # ligth pos
         light_y_offset = 20.0 * math.sin(time * 0.5)
         light_pos = (0.0, 30.0 + light_y_offset, -100.0)
 
-        # Setup matrices
+        #matrices
         #fovy was 45 degrees
         projection = Matrix44.perspective_projection(60.0, self.wnd.aspect_ratio, 0.1, 1000.0)
         view = Matrix44.look_at(
@@ -176,7 +209,7 @@ class SpecularStreakScene(mglw.WindowConfig):
             up=Vector3([0.0, 1.0, 0.0])
         )
 
-        # Render the plane
+        # renderplane
         model = Matrix44.identity()
         self.program['u_proj'].write(projection.astype('f4').tobytes())
         self.program['u_view'].write(view.astype('f4').tobytes())
@@ -187,8 +220,8 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         self.vao.render()
 
-        # Render the light circle (closer to camera, same Y movement)
-        light_circle_pos = (0.0, 15.0 + light_y_offset * 0.5, -100.0)  # Closer and reduced Y movement
+        # render light circle
+        light_circle_pos = (0.0, 15.0 + light_y_offset * 0.5, -100.0)
         light_model = Matrix44.from_translation(light_circle_pos)
 
         self.light_program['u_proj'].write(projection.astype('f4').tobytes())
