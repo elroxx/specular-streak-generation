@@ -210,7 +210,13 @@ class SpecularStreakScene(mglw.WindowConfig):
         )
 
         # renderplane
-        model = Matrix44.identity()
+        max_angle = math.radians(45) #abo
+        angle = max_angle * math.sin(time * 0.5)  # rotation max time
+
+        model = Matrix44.from_z_rotation(angle)
+
+        #for no rotation
+        #model = Matrix44.identity()
         self.program['u_proj'].write(projection.astype('f4').tobytes())
         self.program['u_view'].write(view.astype('f4').tobytes())
         self.program['u_model'].write(model.astype('f4').tobytes())
