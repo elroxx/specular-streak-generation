@@ -16,8 +16,8 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         self.camera_pos = np.array([0.0, 5.0, 0.0], dtype='f4')
 
-        # Anaglyph settings
-        self.eye_separation = 0.065  # Distance between left and right eyes
+        # Anaglyph
+        self.eye_separation = 0.065  # iipd
 
         # plane config
         plane_size = 100
@@ -49,7 +49,7 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         self.ctx.disable(moderngl.CULL_FACE)
 
-        # Enable blending for anaglyph effect
+        # need blending?? unsure tho
         self.ctx.enable(moderngl.BLEND)
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
@@ -201,7 +201,6 @@ class SpecularStreakScene(mglw.WindowConfig):
         return normals
 
     def get_eye_positions(self):
-        """Calculate left and right eye positions based on current camera position"""
         # Calculate camera's right vector (perpendicular to view direction)
         forward = Vector3([0.0, 0.0, -15.0]) - Vector3(self.camera_pos)
         forward = forward.normalised
@@ -215,7 +214,6 @@ class SpecularStreakScene(mglw.WindowConfig):
         return left_eye, right_eye
 
     def render_eye(self, eye_pos, color_mask, time):
-        """Render the scene for one eye with given color mask"""
         # light pos
         light_y_offset = 20.0 * math.sin(time * 0.5)
         light_pos = (0.0, 30.0 + light_y_offset, -100.0)
@@ -264,7 +262,10 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.ctx.color_mask = (True, False, False, True)
         self.render_eye(left_eye, (1.0, 0.0, 0.0), time)
 
-        #self.ctx.clear(depth=.5)
+        self.ctx.color_mask = False, False, False, False
+        self.ctx.clear(depth=1.0)
+        self.ctx.color_mask = True, True, True, True
+
 
         # RIGHT EYE in CYAN
         self.ctx.color_mask = (False, True, True, True)
@@ -274,7 +275,6 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
     def on_key_event(self, key, action, modifiers):
-        """Handle keyboard input for adjusting eye separation"""
         if action == self.wnd.keys.ACTION_PRESS:
             if key == self.wnd.keys.EQUAL or key == self.wnd.keys.KP_ADD:  # + key
                 self.eye_separation += 0.1
