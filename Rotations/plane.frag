@@ -23,5 +23,7 @@ void main() {
     vec3 specular = vec3(1.0, 1.0, 1) * spec;  // golden
 
     vec3 result = ambient + diffuse + specular;
+    result = vec3(1.0) - result;
+
     frag_color = vec4(result, 1.0);
 }

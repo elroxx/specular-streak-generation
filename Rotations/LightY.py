@@ -119,7 +119,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         indices = []
 
         # Control the roughness amount
-        roughness_strength = 0.05  #ROUGHNESS
+        roughness_strength = 0  #ROUGHNESS
 
         # gen vertex
         for i in range(height_segments + 1):
@@ -200,20 +200,24 @@ class SpecularStreakScene(mglw.WindowConfig):
         light_y_offset = 20.0 * math.sin(time * 0.5)
         light_pos = (0.0, 30.0 + light_y_offset, -100.0)
 
+        max_angle = math.radians(50) #abo
+        angle = max_angle * math.sin(time * 0.5*0.5)  # rotation max time
+
         #matrices
         #fovy was 45 degrees
-        projection = Matrix44.perspective_projection(60.0, self.wnd.aspect_ratio, 0.1, 1000.0)
+        projection = Matrix44.perspective_projection(90.0, self.wnd.aspect_ratio, 0.1, 1000.0)
         view = Matrix44.look_at(
             eye=Vector3(self.camera_pos),
             target=Vector3([0.0, 0.0, -15.0]),
-            up=Vector3([0.0, 1.0, 0.0])
+            #up=Vector3([math.cos(angle), -math.sin(angle), 0])
+            up=Vector3([0, 1, 0])
         )
 
         # renderplane
-        max_angle = math.radians(45) #abo
-        angle = max_angle * math.sin(time * 0.5)  # rotation max time
+
 
         model = Matrix44.from_z_rotation(angle)
+
 
         #for no rotation
         #model = Matrix44.identity()
@@ -227,7 +231,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.vao.render()
 
         # render light circle
-        light_circle_pos = (0.0, 15.0 + light_y_offset * 0.5, -100.0)
+        light_circle_pos = (0.0, 30.0 + light_y_offset, -100.0)
         light_model = Matrix44.from_translation(light_circle_pos)
 
         self.light_program['u_proj'].write(projection.astype('f4').tobytes())
