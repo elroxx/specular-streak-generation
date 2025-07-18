@@ -253,7 +253,7 @@ class SpecularStreakScene(mglw.WindowConfig):
     def on_render(self, time: float, frame_time: float):
         self.ctx.clear(0.0, 0.0, 0.0)
         self.ctx.enable(moderngl.BLEND)
-        self.ctx.enable(moderngl.DEPTH_TEST)
+        self.ctx.disable(moderngl.DEPTH_TEST)
         self.ctx.blend_func = moderngl.ONE, moderngl.ONE
 
         left_eye, right_eye = self.get_eye_positions()
@@ -261,10 +261,6 @@ class SpecularStreakScene(mglw.WindowConfig):
         # LEFT EYE in RED
         self.ctx.color_mask = (True, False, False, True)
         self.render_eye(left_eye, (1.0, 0.0, 0.0), time)
-
-        self.ctx.color_mask = False, False, False, False
-        self.ctx.clear(depth=1.0)
-        self.ctx.color_mask = True, True, True, True
 
 
         # RIGHT EYE in CYAN
