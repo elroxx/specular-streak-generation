@@ -45,7 +45,7 @@ class SpecularStreakScene(mglw.WindowConfig):
             index_buffer=ibo
         )
 
-        # Create separate shader and VAO for the static gray plane
+        # static plane shaders
         self.setup_static_plane_shader()
         self.static_plane_vao = self.ctx.vertex_array(
             self.static_plane_program,
@@ -180,7 +180,6 @@ class SpecularStreakScene(mglw.WindowConfig):
         vertices = []
         indices = []
 
-        # Control the roughness amount
         roughness_strength = 0.05  # 0.05  # ROUGHNESS
 
         # gen vertex
@@ -253,71 +252,87 @@ class SpecularStreakScene(mglw.WindowConfig):
         return normals
 
     def render_static_plane(self):
-        #gray plane
-        static_camera_pos = Vector3([0.0, 5.0, 0.0])
-        static_target = Vector3([0.0, 0.0, -15.0])
-        static_up = Vector3([0.0, 1.0, 0.0])
+        #same cam pos
+        static_camera_pos = Vector3(self.camera_pos)
 
-        # fixed patrix
+        # target pos for plane same logic
+        bottom_target = Vector3([0.0, 0.0, -15.0])
+        top_target = Vector3([0.0, 0.0, -85.0])
+
+        theta_factor = self.theta / (math.pi / 4)
+        theta_factor = max(-1.0, min(1.0, theta_factor))
+
+        target_pos = bottom_target + (top_target - bottom_target) * (theta_factor + 1.0) / 2.0
+
+        # same vector just for height adjustments
+        base_up = Vector3([0.0, 1.0, 0.0])
+        forward = (target_pos - static_camera_pos).normalised
+
+        # need the same theta somehow
+        rotation_angle = 0.0
+
+        cos_theta = math.cos(rotation_angle)
+        sin_theta = math.sin(rotation_angle)
+
+        # rodriguez rotation
+        up_rotated = (base_up * cos_theta +
+                      forward.cross(base_up) * sin_theta +
+                      forward * (forward.dot(base_up)) * (1 - cos_theta))
+
+        #same params as the other one
         projection = Matrix44.perspective_projection(60.0, self.wnd.aspect_ratio, 0.1, 1000.0)
         view = Matrix44.look_at(
             eye=static_camera_pos,
-            target=static_target,
-            up=static_up
+            target=target_pos,
+            up=up_rotated
         )
         model = Matrix44.identity()
 
-        # Set uniforms for static plane
+        # uniforms
         self.static_plane_program['u_proj'].write(projection.astype('f4').tobytes())
         self.static_plane_program['u_view'].write(view.astype('f4').tobytes())
         self.static_plane_program['u_model'].write(model.astype('f4').tobytes())
 
-        # Render the static plane
+        # render plane
         self.static_plane_vao.render()
 
     def get_eye_positions(self):
-        # Calculate camera's right vector (perpendicular to view direction)
+        #normal vectors
         forward = Vector3([0.0, 0.0, -15.0]) - Vector3(self.camera_pos)
         forward = forward.normalised
         up = Vector3([0.0, 1.0, 0.0])
         right = up.cross(forward).normalised
 
-        # Calculate eye positions (no rotation of positions, just separation)
+        # eye pos
         left_eye = self.camera_pos - right * (self.eye_separation / 2)
         right_eye = self.camera_pos + right * (self.eye_separation / 2)
 
         return left_eye, right_eye
 
     def render_eye(self, eye_pos, color_mask, time, is_left_eye=True):
-        # Fixed light position at lowest point in trajectory (no animation)
-        light_pos = (0.0, 10.0, -100.0)  # Previously: 30.0 + light_y_offset, now fixed at lowest point
+        light_pos = (0.0, 10.0, -100.0)  # fixed point
 
-        # Calculate target position based on theta to move convergence along the streak
-        # Define the bottom and top of the specular streak
-        bottom_target = Vector3([0.0, 0.0, -15.0])  # Current convergence point (bottom of streak)
-        top_target = Vector3([0.0, 0.0, -85.0])  # Top of streak (closer to light source)
+        bottom_target = Vector3([0.0, 0.0, -15.0])
+        top_target = Vector3([0.0, 0.0, -85.0])
 
-        # Map theta to move convergence point along the streak
-        # Positive theta moves towards top, negative theta moves towards bottom
-        theta_factor = self.theta / (math.pi / 4)  # Normalize to reasonable range
-        theta_factor = max(-1.0, min(1.0, theta_factor))  # Clamp between -1 and 1
+        #need for shifting of plane so top is the same
+        theta_factor = self.theta / (math.pi / 4)  # Normalize
+        theta_factor = max(-1.0, min(1.0, theta_factor))  # Clamp
 
-        # Interpolate target position based on theta
+        # change based on theta
         target_pos = bottom_target + (top_target - bottom_target) * (theta_factor + 1.0) / 2.0
 
-        # Calculate rotated up vector for each eye
+        # get up vec
         base_up = Vector3([0.0, 1.0, 0.0])
         forward = (target_pos - Vector3(eye_pos)).normalised
 
-        # Rotate up vector around the forward direction (viewing direction)
-        # Left eye rotates by -theta, right eye rotates by +theta
         rotation_angle = -self.theta if is_left_eye else self.theta
 
-        # Create rotation matrix around the forward axis
+        #rot matrix
         cos_theta = math.cos(rotation_angle)
         sin_theta = math.sin(rotation_angle)
 
-        # Rodriguez rotation formula to rotate up vector around forward axis
+        # rodriguez rot
         up_rotated = (base_up * cos_theta +
                       forward.cross(base_up) * sin_theta +
                       forward * (forward.dot(base_up)) * (1 - cos_theta))
@@ -326,7 +341,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         projection = Matrix44.perspective_projection(60.0, self.wnd.aspect_ratio, 0.1, 1000.0)
         view = Matrix44.look_at(
             eye=Vector3(eye_pos),
-            target=target_pos,  # Now using the calculated target position
+            target=target_pos,  # from pos
             up=up_rotated
         )
 
@@ -357,14 +372,14 @@ class SpecularStreakScene(mglw.WindowConfig):
     def on_render(self, time: float, frame_time: float):
         self.ctx.clear(0.0, 0.0, 0.0)
 
-        # First, render the static gray plane with normal blending and depth testing
+        # static plane first
         self.ctx.enable(moderngl.DEPTH_TEST)
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
         self.ctx.color_mask = (True, True, True, True)  # Full color
 
         self.render_static_plane()
 
-        # Then render the anaglyph effect on top
+        # anaglyph top
         self.ctx.enable(moderngl.BLEND)
         self.ctx.disable(moderngl.DEPTH_TEST)
         self.ctx.blend_func = moderngl.ONE, moderngl.ONE
