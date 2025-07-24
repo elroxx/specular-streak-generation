@@ -112,18 +112,16 @@ class SpecularStreakScene(mglw.WindowConfig):
         )
 
     def setup_grid_lines(self):
-        """Setup grid lines for the plane with anaglyph support"""
-        # Generate grid line geometry
+        # lines
         grid_vertices, grid_indices = self.generate_grid_lines()
 
-        # Create buffers
+        # buffers
         grid_vbo = self.ctx.buffer(grid_vertices.tobytes())
         grid_ibo = self.ctx.buffer(grid_indices.tobytes())
 
-        # Create shader program for grid lines
         self.grid_program = self.create_grid_shader()
 
-        # Create VAO
+        # VAO
         self.grid_vao = self.ctx.vertex_array(
             self.grid_program,
             [(grid_vbo, '3f', 'in_position')],
@@ -131,26 +129,22 @@ class SpecularStreakScene(mglw.WindowConfig):
         )
 
     def generate_grid_lines(self):
-        """Generate grid lines parallel and perpendicular to the streak"""
         vertices = []
         indices = []
 
         plane_size = 100
-        line_spacing = 10  # Distance between grid lines
+        line_spacing = 10  # distnce
 
-        # Generate lines parallel to X-axis (running along Z direction)
+        # //lines
         for z in range(-plane_size, plane_size + 1, line_spacing):
-            # Line from (-plane_size, 0, z) to (plane_size, 0, z)
-            vertices.extend([-plane_size, 0.01, z])  # Slightly above plane
+            vertices.extend([-plane_size, 0.01, z])  # slightly above
             vertices.extend([plane_size, 0.01, z])
 
-        # Generate lines parallel to Z-axis (running along X direction)
+        # other way
         for x in range(-plane_size, plane_size + 1, line_spacing):
-            # Line from (x, 0, -plane_size) to (x, 0, plane_size)
-            vertices.extend([x, 0.01, -plane_size])  # Slightly above plane
+            vertices.extend([x, 0.01, -plane_size])  # slightly above
             vertices.extend([x, 0.01, plane_size])
 
-        # Create indices for lines
         vertex_count = len(vertices) // 3
         for i in range(0, vertex_count, 2):
             indices.extend([i, i + 1])
@@ -191,10 +185,9 @@ class SpecularStreakScene(mglw.WindowConfig):
         return self.ctx.program(vertex_shader=vertex_shader, fragment_shader=fragment_shader)
 
     def render_grid_lines(self, eye_pos, color_mask):
-        # Use same camera logic as static plane (no theta rotation)
+        # no theta
         static_camera_pos = Vector3(eye_pos)
 
-        # Same target positioning as static plane
         bottom_target = Vector3([0.0, 0.0, -15.0])
         top_target = Vector3([0.0, 0.0, -85.0])
 
@@ -203,11 +196,11 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         target_pos = bottom_target + (top_target - bottom_target) * (theta_factor + 1.0) / 2.0
 
-        # No rotation - same as static plane
+        # No rotation
         base_up = Vector3([0.0, 1.0, 0.0])
         forward = (target_pos - static_camera_pos).normalised
 
-        rotation_angle = 0.0  # No rotation for grid lines
+        rotation_angle = 0.0
 
         cos_theta = math.cos(rotation_angle)
         sin_theta = math.sin(rotation_angle)
@@ -216,7 +209,7 @@ class SpecularStreakScene(mglw.WindowConfig):
                       forward.cross(base_up) * sin_theta +
                       forward * (forward.dot(base_up)) * (1 - cos_theta))
 
-        # Set up matrices
+        # matrices
         projection = Matrix44.perspective_projection(60.0, self.wnd.aspect_ratio, 0.1, 1000.0)
         view = Matrix44.look_at(
             eye=static_camera_pos,
@@ -225,13 +218,13 @@ class SpecularStreakScene(mglw.WindowConfig):
         )
         model = Matrix44.identity()
 
-        # Set uniforms
+        # uniforms
         self.grid_program['u_proj'].write(projection.astype('f4').tobytes())
         self.grid_program['u_view'].write(view.astype('f4').tobytes())
         self.grid_program['u_model'].write(model.astype('f4').tobytes())
         self.grid_program['u_color_mask'].value = color_mask
 
-        # Render grid lines
+        # Render
         self.grid_vao.render(mode=moderngl.LINES)
 
     def setup_light_circle(self):
@@ -430,8 +423,8 @@ class SpecularStreakScene(mglw.WindowConfig):
         right = up.cross(forward).normalised
 
         # eye pos
-        left_eye = self.camera_pos + right * (self.eye_separation / 2)
-        right_eye = self.camera_pos - right * (self.eye_separation / 2)
+        left_eye = self.camera_pos - right * (self.eye_separation / 2)
+        right_eye = self.camera_pos + right * (self.eye_separation / 2)
 
         return left_eye, right_eye
 
