@@ -14,16 +14,16 @@ class SpecularStreakScene(mglw.WindowConfig):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-        self.camera_pos = np.array([0.0, 5.0, 0.0], dtype='f4')
+        self.camera_pos = np.array([0.0, 1.8, 0.0], dtype='f4')
 
         # Anaglyph
-        self.eye_separation = 0.15  # iipd
+        self.eye_separation = 0.065  # iipd
         self.theta = 0.0  # rotation angle around z-axis
 
         # plane config
         plane_size = 100
-        grid_width = 200  # x-axis
-        grid_height = 200  # z-xais
+        grid_width = 500  # x-axis
+        grid_height = 500  # z-xais
 
         # gen plane
         vertices, normals, indices = self.generate_plane_grid(
@@ -176,7 +176,7 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         void main() {
             // Darker gray for grid lines
-            vec3 line_color = vec3(0.85, 0.85, 0.85);
+            vec3 line_color = vec3(0.5, 0.5, 0.5);
             vec3 masked_color = line_color * u_color_mask;
             frag_color = vec4(masked_color, 1.0);
         }
@@ -216,7 +216,10 @@ class SpecularStreakScene(mglw.WindowConfig):
             target=target_pos,
             up=up_rotated
         )
-        model = Matrix44.identity()
+        #model = Matrix44.identity()
+        angle=math.radians(0)
+        #model = Matrix44.identity()
+        model = Matrix44.from_y_rotation(angle)
 
         # uniforms
         self.grid_program['u_proj'].write(projection.astype('f4').tobytes())
@@ -299,7 +302,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         vertices = []
         indices = []
 
-        roughness_strength = 0.05  # 0.05  # ROUGHNESS
+        roughness_strength = 0.02  # 0.05  # ROUGHNESS
 
         # gen vertex
         for i in range(height_segments + 1):
@@ -423,8 +426,8 @@ class SpecularStreakScene(mglw.WindowConfig):
         right = up.cross(forward).normalised
 
         # eye pos
-        left_eye = self.camera_pos - right * (self.eye_separation / 2)
-        right_eye = self.camera_pos + right * (self.eye_separation / 2)
+        left_eye = self.camera_pos + right * (self.eye_separation / 2)
+        right_eye = self.camera_pos - right * (self.eye_separation / 2)
 
         return left_eye, right_eye
 
