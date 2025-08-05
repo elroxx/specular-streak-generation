@@ -19,8 +19,8 @@ void main() {
     float diff = max(dot(normal, light_dir), 0.0);
     float spec = pow(max(dot(normal, halfway), 0.0), u_specular_power);
 
-    vec3 ambient = vec3(0.05);
-    vec3 diffuse = vec3(0.3) * diff;  // Added some diffuse for better visibility
+    vec3 ambient = vec3(0);
+    vec3 diffuse = vec3(0) * diff;  // removed diffuse 0.25, 0.25, 0.25 for the rough one
     vec3 specular = vec3(1.0, 1.0, 1.0) * spec;
 
     vec3 result = ambient + diffuse + specular;
