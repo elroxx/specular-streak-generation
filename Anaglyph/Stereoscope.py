@@ -11,17 +11,22 @@ from datetime import datetime
 class SpecularStreakScene(mglw.WindowConfig):
     gl_version = (3, 3)
     title = "Anaglyph 3D Specular Streak Demo - Screenshot Mode"
-    window_size = (1280, 720)
+    window_size = (2240, 1400)
     resource_dir = '.'
+
+    crop_size = (740, 920)  # width x height in center region
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-        self.camera_pos = np.array([0.0, 1.8, 0.0], dtype='f4')
+        self.camera_pos = np.array([0.0, 1.7, 0.0], dtype='f4')
 
         # Anaglyph
         self.eye_separation = 0.065  # iipd
         self.theta = math.radians(2.3)  # rotation angle around z-axis
+        #theta that are dones
+        #0, 2.3
+        self.roughness_strength = 0.0
 
         # plane config
         plane_size = 100
@@ -68,8 +73,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.ctx.enable(moderngl.BLEND)
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
-        # Store roughness value for filename
-        self.roughness_strength = 0  # This matches the value in generate_plane_grid
+
 
         print(f"Generated plane with {len(vertices) // 3} vertices and {len(indices) // 3} triangles")
         print("Screenshot mode enabled")
@@ -106,11 +110,11 @@ class SpecularStreakScene(mglw.WindowConfig):
         out vec4 frag_color;
 
         void main() {
-            // Simple gray color with basic lighting
             vec3 light_dir = normalize(vec3(0.0, 1.0, 0.5));
             float ndotl = max(0.2, dot(frag_normal, light_dir));
             vec3 gray_color = vec3(0.1, 0.1, 0.1) * ndotl;
             frag_color = vec4(gray_color, 1.0);
+               
         }
         """
 
@@ -296,7 +300,6 @@ class SpecularStreakScene(mglw.WindowConfig):
             y = radius * math.sin(angle)
             vertices.extend([x, y, 0.0])
 
-        # Generate triangles (fan from center)
         for i in range(segments):
             next_i = (i + 1) % segments
             indices.extend([0, i + 1, next_i + 1])
@@ -335,9 +338,10 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         return self.ctx.program(vertex_shader=vertex_shader, fragment_shader=fragment_shader)
 
-    def save_screenshot_with_name(self, filename):
+
+    def save_screenshot_with_name(self, filename, crop_center=None):
         try:
-            #img directory
+            # img directory
             if not os.path.exists('Images'):
                 os.makedirs('Images')
 
@@ -345,13 +349,33 @@ class SpecularStreakScene(mglw.WindowConfig):
             width, height = self.wnd.size
             pixels = self.ctx.screen.read(components=3)
 
-            #PIL
+            # PIL
             img = Image.frombytes('RGB', (width, height), pixels)
 
-            #flimp img vertically since origin is bottom left instead of top left
+            # flip img vertically since origin is bottom left instead of top left
             img = img.transpose(Image.FLIP_TOP_BOTTOM)
 
-            # Save image
+            # crop to center if requested
+            if crop_center:
+                crop_width, crop_height = crop_center
+                center_x = width // 2
+                center_y = height // 2
+
+                left = center_x - crop_width // 2
+                top = center_y - crop_height // 2
+                right = center_x + crop_width // 2
+                bottom = center_y + crop_height // 2
+
+                # bounds check
+                left = max(0, left)
+                top = max(0, top)
+                right = min(width, right)
+                bottom = min(height, bottom)
+
+                img = img.crop((left, top, right, bottom))
+                print(f"cropped to center region: {crop_width}x{crop_height}")
+
+            # save image
             full_path = f"Images/{filename}"
             img.save(full_path)
             print(f"Screenshot saved as: {full_path}")
@@ -359,48 +383,26 @@ class SpecularStreakScene(mglw.WindowConfig):
         except Exception as e:
             print(f"Error saving screenshot: {e}")
 
-    def save_screenshot(self):
-        try:
-            if not os.path.exists('Images'):
-                os.makedirs('Images')
-
-            width, height = self.wnd.size
-            pixels = self.ctx.screen.read(components=3)
-
-            img = Image.frombytes('RGB', (width, height), pixels)
-
-            img = img.transpose(Image.FLIP_TOP_BOTTOM)
-
-            # TIMESTAMP INSTEAD
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = f"Images/anaglyph_3d_{timestamp}.png"
-
-            img.save(filename)
-            print(f"Screenshot saved as: {filename}")
-
-        except Exception as e:
-            print(f"Error saving screenshot: {e}")
-
     def take_eye_screenshots(self):
-        #get time
+        # get time
         current_time = 0.0
 
-        #basefilename
+        # basefilename
         theta_degrees = f"{math.degrees(self.theta):.1f}".replace('.', '_')
         roughness_str = f"{self.roughness_strength:.3f}".replace('.', '_')
 
         print(
-            f"Taking screenshots with theta={math.degrees(self.theta):.1f}° and roughness={self.roughness_strength:.3f}")
+            f"taking center-cropped screenshots with theta={math.degrees(self.theta):.1f}° and roughness={self.roughness_strength:.3f}")
 
-        #left eye white, right eye black
+        # left eye white, right eye black
         self.render_single_eye_view(current_time, left_eye_white=True)
         filename1 = f"theta_{theta_degrees}_roughness_{roughness_str}_left_eye.png"
-        self.save_screenshot_with_name(filename1)
+        self.save_screenshot_with_name(filename1, crop_center=self.crop_size)
 
-        #right eye white, left eye black
+        # right eye white, left eye black
         self.render_single_eye_view(current_time, left_eye_white=False)
         filename2 = f"theta_{theta_degrees}_roughness_{roughness_str}_right_eye.png"
-        self.save_screenshot_with_name(filename2)
+        self.save_screenshot_with_name(filename2, crop_center=self.crop_size)
 
     def render_single_eye_view(self, time, left_eye_white=True):
         self.ctx.clear(0.0, 0.0, 0.0)
@@ -453,8 +455,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         vertices = []
         indices = []
 
-        roughness_strength = 0.0  # Store this for filename
-        self.roughness_strength = roughness_strength
+        roughness_strength = self.roughness_strength
 
         # gen vertex
         for i in range(height_segments + 1):
@@ -465,6 +466,8 @@ class SpecularStreakScene(mglw.WindowConfig):
 
                 # height variation
                 y = np.random.uniform(-roughness_strength, roughness_strength)
+                #k=5
+                #y = 0.05*np.cos(2*math.pi*k/10.0*x) *np.cos(2*math.pi*k/5.0*z)
 
                 vertices.extend([x, y, z])
 
@@ -584,7 +587,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         return left_eye, right_eye
 
     def render_eye(self, eye_pos, color_mask, time, is_left_eye=True):
-        light_pos = (0.0, 1.0, -10.0)  # fixed point
+        light_pos = (0.0, 0.5, -10.0)  # fixed point
 
         bottom_target = Vector3([0.0, 0.0, -15.0])
         top_target = Vector3([0.0, 0.0, -85.0])
@@ -631,8 +634,8 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         self.vao.render()
 
-        # Fixed light circle position (no animation)
-        light_circle_pos = (0.0, 10.0, -100.0)  # Previously: 15.0 + light_y_offset * 0.5, now fixed at lowest point
+        # no anim
+        light_circle_pos = (0.0, 2.0, -100.0)  # Previously: 15.0 + light_y_offset * 0.5, now fixed at lowest point
         light_model = Matrix44.from_translation(light_circle_pos)
 
         self.light_program['u_proj'].write(projection.astype('f4').tobytes())
