@@ -21,7 +21,7 @@ void main() {
 
 
     vec3 ambient = vec3(0);
-    vec3 diffuse = vec3(0.25, 0.25, 0.25) * diff;  // removed diffuse 0.25, 0.25, 0.25 for the rough one
+    vec3 diffuse = vec3(0) * diff;  // removed diffuse 0.25, 0.25, 0.25 for the rough one
     vec3 specular = vec3(1.0, 1.0, 1.0) * spec;
 
     vec3 result = ambient + diffuse + specular;

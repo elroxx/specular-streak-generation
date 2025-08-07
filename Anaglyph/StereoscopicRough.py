@@ -43,7 +43,7 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         self.program = self.load_program(
             vertex_shader='plane.vert',
-            fragment_shader='plane.frag'
+            fragment_shader='rough_plane.frag'
         )
 
         self.vao = self.ctx.vertex_array(
@@ -73,7 +73,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
         # Store roughness value for filename
-        self.roughness_strength = 0.5  # This matches the value in generate_plane_grid
+        self.roughness_strength = 0.5
 
         print(f"Generated plane with {len(vertices) // 3} vertices and {len(indices) // 3} triangles")
         print("Screenshot mode enabled")
@@ -95,26 +95,41 @@ class SpecularStreakScene(mglw.WindowConfig):
         uniform mat4 u_view;
         uniform mat4 u_model;
 
+        out vec3 frag_pos;
         out vec3 frag_normal;
 
         void main() {
-            gl_Position = u_proj * u_view * u_model * vec4(in_position, 1.0);
-            frag_normal = normalize((u_model * vec4(in_normal, 0.0)).xyz);
+            vec4 world_pos = u_model * vec4(in_position, 1.0);
+            frag_pos = world_pos.xyz;
+
+            mat3 normal_matrix = mat3(transpose(inverse(u_model)));
+            frag_normal = normalize(normal_matrix * in_normal);
+
+            gl_Position = u_proj * u_view * world_pos;
         }
         """
 
         fragment_shader = """
         #version 330
 
+        in vec3 frag_pos;
         in vec3 frag_normal;
         out vec4 frag_color;
 
-        void main() {
-            vec3 light_dir = normalize(vec3(0.0, 1.0, 0.5));
-            float ndotl = max(0.2, dot(frag_normal, light_dir));
-            vec3 gray_color = vec3(0.1, 0.1, 0.1) * ndotl;
-            frag_color = vec4(gray_color, 1.0);
+        uniform vec3 u_light_pos;
 
+        void main() {
+            vec3 normal = normalize(frag_normal);
+            vec3 light_dir = normalize(u_light_pos - frag_pos);
+
+            float diff = max(dot(normal, light_dir), 0.0);
+
+            vec3 ambient = vec3(0);
+            vec3 diffuse = vec3(0.25, 0.25, 0.25) * diff;  // Same as rough_plane.frag
+
+            vec3 result = ambient + diffuse;
+
+            frag_color = vec4(result, 1.0);
         }
         """
 
@@ -411,7 +426,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
         self.ctx.color_mask = (True, True, True, True)  # Full color
 
-        self.render_static_plane()
+        #self.render_static_plane()
 
         # FIRST PASS: Grid lines
         self.ctx.enable(moderngl.BLEND)
@@ -467,7 +482,7 @@ class SpecularStreakScene(mglw.WindowConfig):
                 # height variation
                 # y = np.random.uniform(-roughness_strength, roughness_strength)
                 k = 5
-                y = 0.05 * np.cos(2 * math.pi * k / 10.0 * x) * np.cos(2 * math.pi * k / 5.0 * z)
+                y = 0.1 * np.cos(2 * math.pi * k / 10.0 * x) * np.cos(2 * math.pi * k / 5.0 * z)
 
                 vertices.extend([x, y, z])
 
@@ -569,6 +584,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.static_plane_program['u_proj'].write(projection.astype('f4').tobytes())
         self.static_plane_program['u_view'].write(view.astype('f4').tobytes())
         self.static_plane_program['u_model'].write(model.astype('f4').tobytes())
+        self.static_plane_program['u_light_pos'].value = (0.0, 2, -10.0)  # Same light position as rough plane
 
         # render plane
         self.static_plane_vao.render()
@@ -629,7 +645,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.program['u_model'].write(model.astype('f4').tobytes())
         self.program['u_camera_pos'].value = tuple(eye_pos)
         self.program['u_light_pos'].value = light_pos
-        self.program['u_specular_power'].value = 400.0
+        self.program['u_specular_power'].value = 100.0
         self.program['u_color_mask'].value = color_mask
 
         self.vao.render()
@@ -654,7 +670,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
         self.ctx.color_mask = (True, True, True, True)  # Full color
 
-        # self.render_static_plane()
+        self.render_static_plane()
 
         # FIRST ANAGLYPH PASS: Grid lines only
         self.ctx.enable(moderngl.BLEND)
@@ -664,12 +680,12 @@ class SpecularStreakScene(mglw.WindowConfig):
         left_eye, right_eye = self.get_eye_positions()
 
         # LEFT EYE grid lines in RED
-        self.ctx.color_mask = (True, False, False, True)
+        """self.ctx.color_mask = (True, False, False, True)
         self.render_grid_lines(left_eye, (1.0, 0.0, 0.0))
 
         # RIGHT EYE grid lines in CYAN
         self.ctx.color_mask = (False, True, True, True)
-        self.render_grid_lines(right_eye, (0.0, 1.0, 1.0))
+        self.render_grid_lines(right_eye, (0.0, 1.0, 1.0))"""
 
         # SECOND ANAGLYPH PASS: Theta rotation and streak with plane/light source
         # Reset for second anaglyph pass
