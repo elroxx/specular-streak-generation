@@ -424,10 +424,10 @@ class SpecularStreakScene(mglw.WindowConfig):
         # Render static plane first
         self.ctx.enable(moderngl.DEPTH_TEST)
         self.ctx.blend_func = moderngl.ONE, moderngl.ONE
-        self.ctx.blend_equation = moderngl.MAX, moderngl.MAX
+        #self.ctx.blend_equation = moderngl.MAX, moderngl.MAX
         self.ctx.color_mask = (True, True, True, True)  # Full color
 
-        #self.render_static_plane()
+        self.render_static_plane()
 
         # STREAK EFFECT PASS: Render plane/light source with streak effect
         self.ctx.enable(moderngl.BLEND)
