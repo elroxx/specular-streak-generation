@@ -22,7 +22,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.camera_pos = np.array([0.0, 1.7, 0.0], dtype='f4')
 
         # Anaglyph
-        self.eye_separation = 0.3  # 0.065  # iipd
+        self.eye_separation = 0.065  # 0.065  # iipd
         self.theta = math.radians(0)  # rotation angle around z-axis
         # theta that are dones
         # 0, 2.3
@@ -125,7 +125,7 @@ class SpecularStreakScene(mglw.WindowConfig):
             float diff = max(dot(normal, light_dir), 0.0);
 
             vec3 ambient = vec3(0);
-            vec3 diffuse = vec3(0.25, 0.25, 0.25) * diff;
+            vec3 diffuse = vec3(0.25, 0.25, 0.25) * diff;  // Same as rough_plane.frag
 
             vec3 result = ambient + diffuse;
 
@@ -401,40 +401,39 @@ class SpecularStreakScene(mglw.WindowConfig):
         # get time
         current_time = 0.0
 
-        # basefilename with IIPD instead of theta
-        iipd_str = f"{self.eye_separation:.3f}".replace('.', '_')
+        # basefilename
+        theta_degrees = f"{math.degrees(self.theta):.1f}".replace('.', '_')
         roughness_str = f"{self.roughness_strength:.3f}".replace('.', '_')
 
         print(
-            f"taking center-cropped screenshots with IIPD={self.eye_separation:.3f} and roughness={self.roughness_strength:.3f}")
+            f"taking center-cropped screenshots with theta={math.degrees(self.theta):.1f}° and roughness={self.roughness_strength:.3f}")
 
         # left eye white, right eye black
         self.render_single_eye_view(current_time, left_eye_white=True)
-        filename1 = f"iipd_{iipd_str}_roughness_{roughness_str}_left_eye.png"
+        filename1 = f"theta_{theta_degrees}_roughness_{roughness_str}_left_eye.png"
         self.save_screenshot_with_name(filename1, crop_center=self.crop_size)
 
         # right eye white, left eye black
         self.render_single_eye_view(current_time, left_eye_white=False)
-        filename2 = f"iipd_{iipd_str}_roughness_{roughness_str}_right_eye.png"
+        filename2 = f"theta_{theta_degrees}_roughness_{roughness_str}_right_eye.png"
         self.save_screenshot_with_name(filename2, crop_center=self.crop_size)
 
     def render_single_eye_view(self, time, left_eye_white=True):
         self.ctx.clear(0.0, 0.0, 0.0)
 
-        # Render static plane first
+        # static plane first
         self.ctx.enable(moderngl.DEPTH_TEST)
-        self.ctx.blend_func = moderngl.ONE, moderngl.ONE
-        #self.ctx.blend_equation = moderngl.MAX, moderngl.MAX
+        self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
         self.ctx.color_mask = (True, True, True, True)  # Full color
 
         self.render_static_plane()
 
-        # STREAK EFFECT PASS: Render plane/light source with streak effect
+        left_eye, right_eye = self.get_eye_positions()
+
+        # SECOND PASS: Streak effect with plane/light source
         self.ctx.enable(moderngl.BLEND)
         self.ctx.disable(moderngl.DEPTH_TEST)
         self.ctx.blend_func = moderngl.ONE, moderngl.ONE
-
-        left_eye, right_eye = self.get_eye_positions()
 
         if left_eye_white:
             # Left eye white, right eye black
@@ -583,7 +582,7 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         # eye pos
         left_eye = self.camera_pos  + right * (self.eye_separation / 2)
-        right_eye = self.camera_pos   - right * (self.eye_separation / 2)
+        right_eye = self.camera_pos  - right * (self.eye_separation / 2)
 
         return left_eye, right_eye
 
@@ -619,7 +618,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         projection = Matrix44.perspective_projection(60.0, self.wnd.aspect_ratio, 0.1, 1000.0)
         view = Matrix44.look_at(
             eye=Vector3(eye_pos),
-            target=Vector3([0.0, 1.7, -10.0]),  # from pos
+            target=target_pos,  # from pos
             up=up_rotated
         )
 
