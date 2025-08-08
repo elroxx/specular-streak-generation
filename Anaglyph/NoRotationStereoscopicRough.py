@@ -28,7 +28,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         # 0, 2.3
 
         # plane config
-        plane_size = 10
+        plane_size = 100
         grid_width = 500  # x-axis
         grid_height = 500  # z-xais
 
@@ -73,7 +73,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
         # Store roughness value for filename
-        self.roughness_strength = 0.5
+        self.roughness_strength = 0.51
 
         print(f"Generated plane with {len(vertices) // 3} vertices and {len(indices) // 3} triangles")
         print("Screenshot mode enabled")
@@ -160,7 +160,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         indices = []
 
         plane_size = 100
-        line_spacing = 10  # distance between diagonal lines
+        line_spacing = 10   # distance between diagonal lines
 
         for offset in range(-2 * plane_size, 2 * plane_size + 1, line_spacing):
             start_x = max(-plane_size, -plane_size - offset)
@@ -179,8 +179,8 @@ class SpecularStreakScene(mglw.WindowConfig):
                     end_x = end_z - offset
 
                 if start_x <= end_x and start_z >= -plane_size and start_z <= plane_size and end_z >= -plane_size and end_z <= plane_size:
-                    vertices.extend([start_x, -1.0, start_z])
-                    vertices.extend([end_x, -1.0, end_z])
+                    vertices.extend([start_x, 0.01, start_z])
+                    vertices.extend([end_x, 0.01, end_z])
 
         for offset in range(-2 * plane_size, 2 * plane_size + 1, line_spacing):
             start_x = max(-plane_size, offset - plane_size)
@@ -199,8 +199,8 @@ class SpecularStreakScene(mglw.WindowConfig):
                     end_x = -(end_z - offset)
 
                 if start_x <= end_x and start_z >= -plane_size and start_z <= plane_size and end_z >= -plane_size and end_z <= plane_size:
-                    vertices.extend([start_x, -1.0, start_z])
-                    vertices.extend([end_x, -1.0, end_z])
+                    vertices.extend([start_x, 0.01, start_z])
+                    vertices.extend([end_x, 0.01, end_z])
 
         vertex_count = len(vertices) // 3
         for i in range(0, vertex_count, 2):
@@ -287,7 +287,7 @@ class SpecularStreakScene(mglw.WindowConfig):
 
     def setup_light_circle(self):
         # gen geo
-        circle_vertices, circle_indices = self.generate_circle(radius=1.0, segments=32)
+        circle_vertices, circle_indices = self.generate_circle(radius=0.1, segments=32)
 
         # buffers
         circle_vbo = self.ctx.buffer(circle_vertices.tobytes())
@@ -428,7 +428,23 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         self.render_static_plane()
 
+        # FIRST PASS: Grid lines
+        self.ctx.enable(moderngl.BLEND)
+        self.ctx.disable(moderngl.DEPTH_TEST)
+        self.ctx.blend_func = moderngl.ONE, moderngl.ONE
+
         left_eye, right_eye = self.get_eye_positions()
+
+        if left_eye_white:
+            # Left eye white, right eye black
+            self.ctx.color_mask = (True, True, True, True)
+            self.render_grid_lines(left_eye, (1.0, 1.0, 1.0))  # White
+            self.render_grid_lines(right_eye, (0.0, 0.0, 0.0))  # Black
+        else:
+            # Right eye white, left eye black
+            self.ctx.color_mask = (True, True, True, True)
+            self.render_grid_lines(left_eye, (0.0, 0.0, 0.0))  # Black
+            self.render_grid_lines(right_eye, (1.0, 1.0, 1.0))  # White
 
         # SECOND PASS: Streak effect with plane/light source
         self.ctx.enable(moderngl.BLEND)
@@ -465,8 +481,9 @@ class SpecularStreakScene(mglw.WindowConfig):
 
                 # height variation
                 # y = np.random.uniform(-roughness_strength, roughness_strength)
-                k = 5
-                y = 0.1 * np.cos(2 * math.pi * k / 10.0 * x) * np.cos(2 * math.pi * k / 5.0 * z)
+                k = 20
+                amplitude = 0
+                y = amplitude * np.cos(2 * math.pi * k / 10.0 * x) * np.cos(2 * math.pi * k / 5.0 * z)
 
                 vertices.extend([x, y, z])
 
@@ -568,7 +585,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.static_plane_program['u_proj'].write(projection.astype('f4').tobytes())
         self.static_plane_program['u_view'].write(view.astype('f4').tobytes())
         self.static_plane_program['u_model'].write(model.astype('f4').tobytes())
-        self.static_plane_program['u_light_pos'].value = (0.0, 2, -10.0)  # Same light position as rough plane
+        self.static_plane_program['u_light_pos'].value = (0.0, 0.5, -10.0)  # Same light position as rough plane
 
         # render plane
         self.static_plane_vao.render()
@@ -587,7 +604,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         return left_eye, right_eye
 
     def render_eye(self, eye_pos, color_mask, time, is_left_eye=True):
-        light_pos = (0.0, 2, -10.0)  # fixed point
+        light_pos = (0.0, 0.5, -10.0)  # fixed point
 
         bottom_target = Vector3([0.0, 0.0, -15.0])
         top_target = Vector3([0.0, 0.0, -85.0])
@@ -629,13 +646,13 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.program['u_model'].write(model.astype('f4').tobytes())
         self.program['u_camera_pos'].value = tuple(eye_pos)
         self.program['u_light_pos'].value = light_pos
-        self.program['u_specular_power'].value = 100.0
+        self.program['u_specular_power'].value = 400.0
         self.program['u_color_mask'].value = color_mask
 
         self.vao.render()
 
         # Fixed light circle position (no animation)
-        light_circle_pos = (0.0, 2.0, -100.0)  # Previously: 15.0 + light_y_offset * 0.5, now fixed at lowest point
+        light_circle_pos = (0.0, 0.5, -10.0)  # Previously: 15.0 + light_y_offset * 0.5, now fixed at lowest point
         light_model = Matrix44.from_translation(light_circle_pos)
 
         self.light_program['u_proj'].write(projection.astype('f4').tobytes())
