@@ -21,20 +21,25 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         self.camera_pos = np.array([0.0, 1.7, 0.0], dtype='f4')
 
-        # Anaglyph
+        # Stereo Hyper parameters
         self.eye_separation = 0.065  # 0.065  # iipd
         self.theta = math.radians(0)  # rotation angle around z-axis
         # theta that are dones
         # 0, 2.3
+        self.good_light_pos = (0, 2, -50.0)
+        self.fovy=60
+        self.light_circle_radius=0.25
+        self.roughness_strength = 0.02 #amplitude
+        self.k = 1
 
         # plane config
-        plane_size = 100
-        grid_width = 500  # x-axis
-        grid_height = 500  # z-xais
+        self.plane_size = 50
+        grid_width = 1000  # x-axis
+        grid_height = 1000  # z-xais
 
         # gen plane
         vertices, normals, indices = self.generate_plane_grid(
-            plane_size, grid_width, grid_height
+            self.plane_size, grid_width, grid_height
         )
 
         vbo = self.ctx.buffer(vertices.tobytes())
@@ -72,8 +77,6 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.ctx.enable(moderngl.BLEND)
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
-        # Store roughness value for filename
-        self.roughness_strength = 0.51
 
         print(f"Generated plane with {len(vertices) // 3} vertices and {len(indices) // 3} triangles")
         print("Screenshot mode enabled")
@@ -124,8 +127,8 @@ class SpecularStreakScene(mglw.WindowConfig):
 
             float diff = max(dot(normal, light_dir), 0.0);
 
-            vec3 ambient = vec3(0);
-            vec3 diffuse = vec3(0.25, 0.25, 0.25) * diff;  // Same as rough_plane.frag
+            vec3 ambient = vec3(0.1, 0.1, 0.1);
+            vec3 diffuse = vec3(0.5, 0.5, 0.5) * diff;  // Same as rough_plane.frag
 
             vec3 result = ambient + diffuse;
 
@@ -159,7 +162,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         vertices = []
         indices = []
 
-        plane_size = 100
+        plane_size = self.plane_size
         line_spacing = 10   # distance between diagonal lines
 
         for offset in range(-2 * plane_size, 2 * plane_size + 1, line_spacing):
@@ -179,8 +182,8 @@ class SpecularStreakScene(mglw.WindowConfig):
                     end_x = end_z - offset
 
                 if start_x <= end_x and start_z >= -plane_size and start_z <= plane_size and end_z >= -plane_size and end_z <= plane_size:
-                    vertices.extend([start_x, 0.01, start_z])
-                    vertices.extend([end_x, 0.01, end_z])
+                    vertices.extend([start_x, 0, start_z])
+                    vertices.extend([end_x, 0, end_z])
 
         for offset in range(-2 * plane_size, 2 * plane_size + 1, line_spacing):
             start_x = max(-plane_size, offset - plane_size)
@@ -199,8 +202,8 @@ class SpecularStreakScene(mglw.WindowConfig):
                     end_x = -(end_z - offset)
 
                 if start_x <= end_x and start_z >= -plane_size and start_z <= plane_size and end_z >= -plane_size and end_z <= plane_size:
-                    vertices.extend([start_x, 0.01, start_z])
-                    vertices.extend([end_x, 0.01, end_z])
+                    vertices.extend([start_x, 0, start_z])
+                    vertices.extend([end_x, 0, end_z])
 
         vertex_count = len(vertices) // 3
         for i in range(0, vertex_count, 2):
@@ -267,7 +270,7 @@ class SpecularStreakScene(mglw.WindowConfig):
                       forward * (forward.dot(base_up)) * (1 - cos_theta))
 
         # matrices
-        projection = Matrix44.perspective_projection(60.0, self.wnd.aspect_ratio, 0.1, 1000.0)
+        projection = Matrix44.perspective_projection(self.fovy, self.wnd.aspect_ratio, 0.1, 1000.0)
         view = Matrix44.look_at(
             eye=static_camera_pos,
             target=target_pos,
@@ -287,7 +290,7 @@ class SpecularStreakScene(mglw.WindowConfig):
 
     def setup_light_circle(self):
         # gen geo
-        circle_vertices, circle_indices = self.generate_circle(radius=0.1, segments=32)
+        circle_vertices, circle_indices = self.generate_circle(radius=self.light_circle_radius, segments=32)
 
         # buffers
         circle_vbo = self.ctx.buffer(circle_vertices.tobytes())
@@ -403,19 +406,19 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         # basefilename
         theta_degrees = f"{math.degrees(self.theta):.1f}".replace('.', '_')
-        roughness_str = f"{self.roughness_strength:.3f}".replace('.', '_')
+        roughness_int = f"{int(self.roughness_strength * 1000):03d}"
 
         print(
             f"taking center-cropped screenshots with theta={math.degrees(self.theta):.1f}° and roughness={self.roughness_strength:.3f}")
 
         # left eye white, right eye black
         self.render_single_eye_view(current_time, left_eye_white=True)
-        filename1 = f"theta_{theta_degrees}_roughness_{roughness_str}_left_eye.png"
+        filename1 = f"theta_{theta_degrees}_roughness_{self.k}_{roughness_int}_left_eye.png"
         self.save_screenshot_with_name(filename1, crop_center=self.crop_size)
 
         # right eye white, left eye black
         self.render_single_eye_view(current_time, left_eye_white=False)
-        filename2 = f"theta_{theta_degrees}_roughness_{roughness_str}_right_eye.png"
+        filename2 = f"theta_{theta_degrees}_roughness_{self.k}_{roughness_int}_right_eye.png"
         self.save_screenshot_with_name(filename2, crop_center=self.crop_size)
 
     def render_single_eye_view(self, time, left_eye_white=True):
@@ -469,9 +472,6 @@ class SpecularStreakScene(mglw.WindowConfig):
         vertices = []
         indices = []
 
-        roughness_strength = 0.1
-        self.roughness_strength = roughness_strength
-
         # gen vertex
         for i in range(height_segments + 1):
             for j in range(width_segments + 1):
@@ -480,10 +480,8 @@ class SpecularStreakScene(mglw.WindowConfig):
                 z = (i / height_segments) * 2 * size - size
 
                 # height variation
-                # y = np.random.uniform(-roughness_strength, roughness_strength)
-                k = 20
-                amplitude = 0
-                y = amplitude * np.cos(2 * math.pi * k / 10.0 * x) * np.cos(2 * math.pi * k / 5.0 * z)
+                amplitude = self.roughness_strength
+                y = amplitude * np.cos(2 * math.pi * self.k / 10.0 * x) * np.cos(2 * math.pi * self.k / 5.0 * z)
 
                 vertices.extend([x, y, z])
 
@@ -573,7 +571,7 @@ class SpecularStreakScene(mglw.WindowConfig):
                       forward * (forward.dot(base_up)) * (1 - cos_theta))
 
         # same params as the other one
-        projection = Matrix44.perspective_projection(60.0, self.wnd.aspect_ratio, 0.1, 1000.0)
+        projection = Matrix44.perspective_projection(self.fovy, self.wnd.aspect_ratio, 0.1, 1000.0)
         view = Matrix44.look_at(
             eye=static_camera_pos,
             target=target_pos,
@@ -585,7 +583,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.static_plane_program['u_proj'].write(projection.astype('f4').tobytes())
         self.static_plane_program['u_view'].write(view.astype('f4').tobytes())
         self.static_plane_program['u_model'].write(model.astype('f4').tobytes())
-        self.static_plane_program['u_light_pos'].value = (0.0, 0.5, -10.0)  # Same light position as rough plane
+        self.static_plane_program['u_light_pos'].value = self.good_light_pos  # Same light position as rough plane
 
         # render plane
         self.static_plane_vao.render()
@@ -604,7 +602,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         return left_eye, right_eye
 
     def render_eye(self, eye_pos, color_mask, time, is_left_eye=True):
-        light_pos = (0.0, 0.5, -10.0)  # fixed point
+        light_pos = self.good_light_pos  # fixed point
 
         bottom_target = Vector3([0.0, 0.0, -15.0])
         top_target = Vector3([0.0, 0.0, -85.0])
@@ -632,7 +630,7 @@ class SpecularStreakScene(mglw.WindowConfig):
                       forward * (forward.dot(base_up)) * (1 - cos_theta))
 
         # matrices
-        projection = Matrix44.perspective_projection(60.0, self.wnd.aspect_ratio, 0.1, 1000.0)
+        projection = Matrix44.perspective_projection(self.fovy, self.wnd.aspect_ratio, 0.1, 1000.0)
         view = Matrix44.look_at(
             eye=Vector3(eye_pos),
             target=target_pos,  # from pos
@@ -646,13 +644,13 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.program['u_model'].write(model.astype('f4').tobytes())
         self.program['u_camera_pos'].value = tuple(eye_pos)
         self.program['u_light_pos'].value = light_pos
-        self.program['u_specular_power'].value = 400.0
+        self.program['u_specular_power'].value = 1000.0
         self.program['u_color_mask'].value = color_mask
 
         self.vao.render()
 
         # Fixed light circle position (no animation)
-        light_circle_pos = (0.0, 0.5, -10.0)  # Previously: 15.0 + light_y_offset * 0.5, now fixed at lowest point
+        light_circle_pos = self.good_light_pos  # Previously: 15.0 + light_y_offset * 0.5, now fixed at lowest point
         light_model = Matrix44.from_translation(light_circle_pos)
 
         self.light_program['u_proj'].write(projection.astype('f4').tobytes())
