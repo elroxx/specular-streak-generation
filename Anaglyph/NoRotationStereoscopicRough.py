@@ -127,8 +127,8 @@ class SpecularStreakScene(mglw.WindowConfig):
 
             float diff = max(dot(normal, light_dir), 0.0);
 
-            vec3 ambient = vec3(0.1, 0.1, 0.1);
-            vec3 diffuse = vec3(0.5, 0.5, 0.5) * diff;  // Same as rough_plane.frag
+            vec3 ambient = vec3(0.06, 0.06, 0.06);
+            vec3 diffuse = vec3(0.4, 0.4, 0.4) * diff;  // Same as rough_plane.frag
 
             vec3 result = ambient + diffuse;
 
