@@ -17,7 +17,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         self.camera_pos = np.array([0.0, 5.0, 0.0], dtype='f4')
 
         # Anaglyph
-        self.eye_separation = 0.065  # iipd
+        self.eye_separation = 0.15  # iipd
 
         # plane config
         plane_size = 100
@@ -272,10 +272,10 @@ class SpecularStreakScene(mglw.WindowConfig):
 
     def on_key_event(self, key, action, modifiers):
         if action == self.wnd.keys.ACTION_PRESS:
-            if key == self.wnd.keys.EQUAL or key == self.wnd.keys.KP_ADD:  # + key
+            if key == self.wnd.keys.EQUAL or key == self.wnd.keys.LEFT:  # + key
                 self.eye_separation += 0.1
                 print(f"Eye separation: {self.eye_separation:.1f}")
-            elif key == self.wnd.keys.MINUS or key == self.wnd.keys.KP_SUBTRACT:  # - key
+            elif key == self.wnd.keys.MINUS or key == self.wnd.keys.RIGHT:  # - key
                 self.eye_separation = max(0.1, self.eye_separation - 0.1)
                 print(f"Eye separation: {self.eye_separation:.1f}")
 

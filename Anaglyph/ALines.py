@@ -302,7 +302,8 @@ class SpecularStreakScene(mglw.WindowConfig):
         vertices = []
         indices = []
 
-        roughness_strength = 0.02  # 0.05  # ROUGHNESS
+        #roughness_strength = 0.02  # 0.05  # ROUGHNESS
+        roughness_strength = 0
 
         # gen vertex
         for i in range(height_segments + 1):
@@ -432,7 +433,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         return left_eye, right_eye
 
     def render_eye(self, eye_pos, color_mask, time, is_left_eye=True):
-        light_pos = (0.0, 10.0, -100.0)  # fixed point
+        light_pos = (0.0, 1.0, -10.0)  # fixed point
 
         bottom_target = Vector3([0.0, 0.0, -15.0])
         top_target = Vector3([0.0, 0.0, -85.0])
