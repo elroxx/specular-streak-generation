@@ -7,6 +7,9 @@ from PIL import Image
 import os
 from datetime import datetime
 
+#
+# THE CORRECT WAY TO DOWNLOAD THE PICTURES FOR BOTH EYES IS BY PRESSING T WHEN EVERYTHING HAS BEEN GENERATED
+#
 
 class SpecularStreakScene(mglw.WindowConfig):
     gl_version = (3, 3)
@@ -14,7 +17,9 @@ class SpecularStreakScene(mglw.WindowConfig):
     window_size = (2240, 1400)
     resource_dir = '.'
 
-    crop_size = (740, 920)  # width x height in center region
+    #crop_size = (740, 920)  # width x height in center region
+    crop_size = (370, 920) #For smaller pictures (CORRECT CROP_SIZE SO THAT ITS NOT COMPRESSED)
+
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -23,14 +28,17 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         # Stereo Hyper parameters
         self.eye_separation = 0.065  # 0.065  # iipd
-        self.theta = math.radians(0)  # rotation angle around z-axis
+        self.theta = math.radians(4)  # rotation angle around z-axis
+
         # theta that are dones
         # 0, 2.3
         self.good_light_pos = (0, 2, -50.0)
         self.fovy=60
         self.light_circle_radius=0.25
-        self.roughness_strength = 0.02 #amplitude
-        self.k = 1
+        self.roughness_strength = 0 #This is just the amplitude for the ground
+        self.k = 1 #THIS IS K*5(in the ground generation) but nomenclature wise its already too late since i already had generated my images and I would need to change the names as well to add k and amplitude
+        #The names of the generated images are:
+        #theta_{integerPartTheta_floatPartTheta}_roughness_{integerPartk}_{floatPartAmpltiude(roughness_strength)}_left_eye.png
 
         # plane config
         self.plane_size = 50
@@ -73,7 +81,7 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         self.ctx.disable(moderngl.CULL_FACE)
 
-        # need blending?? unsure tho
+        # need blending
         self.ctx.enable(moderngl.BLEND)
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
@@ -325,7 +333,7 @@ class SpecularStreakScene(mglw.WindowConfig):
         return np.array(vertices, dtype='f4'), np.array(indices, dtype='i4')
 
     def create_light_shader(self):
-        # LIGHT SHADER FOR MY CIRCLE WITH ANAGLYPH SUPPORT
+        # LIGHT SHADER FOR MY CIRCLE (WITH ANAGLYPH SUPPORT)
         vertex_shader = """
         #version 330
 
@@ -372,7 +380,7 @@ class SpecularStreakScene(mglw.WindowConfig):
             # flip img vertically since origin is bottom left instead of top left
             img = img.transpose(Image.FLIP_TOP_BOTTOM)
 
-            # crop to center if requested
+            # crop to center if requested (when pressing T)
             if crop_center:
                 crop_width, crop_height = crop_center
                 center_x = width // 2
@@ -637,7 +645,7 @@ class SpecularStreakScene(mglw.WindowConfig):
             up=up_rotated
         )
 
-        # render plane with specular effect (this will be the anaglyph version)
+        # render plane with specular effect
         model = Matrix44.identity()
         self.program['u_proj'].write(projection.astype('f4').tobytes())
         self.program['u_view'].write(view.astype('f4').tobytes())
@@ -649,8 +657,8 @@ class SpecularStreakScene(mglw.WindowConfig):
 
         self.vao.render()
 
-        # Fixed light circle position (no animation)
-        light_circle_pos = self.good_light_pos  # Previously: 15.0 + light_y_offset * 0.5, now fixed at lowest point
+        #Fixed light circle
+        light_circle_pos = self.good_light_pos
         light_model = Matrix44.from_translation(light_circle_pos)
 
         self.light_program['u_proj'].write(projection.astype('f4').tobytes())
